@@ -1,53 +1,48 @@
 import argparse
 import os
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from typing import Optional
 
 # ==============================================================================
-# CLI AGENT: AutoRefactor IA
-# Um mini-agente autónomo que lê código fonte local, aplica engenharia de contexto
-# e utiliza LLMs para refatorar, tipar e documentar o código de forma autónoma.
+# CLI AGENT: AutoRefactor IA (Versão Atualizada 2026 - google-genai)
 # ==============================================================================
 
-def setup_ia_client() -> None:
-    """Configura o cliente da API. Requer a variável de ambiente GEMINI_API_KEY."""
+def setup_ia_client() -> genai.Client:
+    """Configura o cliente da API usando o novo SDK oficial."""
     api_key = os.environ.get("GEMINI_API_KEY")
+    # Tenta obter a chave que criámos com o $env
     if not api_key:
-        print("❌ ERRO: A variável de ambiente GEMINI_API_KEY não está configurada.")
-        print("Obtenha uma chave gratuita em: https://aistudio.google.com/")
-        exit(1)
-    genai.configure(api_key=api_key)
+        # Fallback caso a variável de ambiente falhe no PowerShell
+        api_key = "SUA_CHAVE_AQUI" # Se continuar com erro, pode colar a sua chave diretamente aqui (NÃO RECOMENDADO para o GitHub, mas útil para testar)
+        if api_key == "SUA_CHAVE_AQUI":
+            print("❌ ERRO: Chave API não encontrada.")
+            exit(1)
+            
+    return genai.Client(api_key=api_key)
 
-def processar_codigo_com_ia(codigo_original: str, linguagem: str) -> Optional[str]:
-    """
-    Envia o código para o LLM com um System Prompt focado em Engenharia de Software.
-    """
-    # ENGENHARIA DE CONTEXTO (System Prompting)
+def processar_codigo_com_ia(cliente: genai.Client, codigo_original: str, linguagem: str) -> Optional[str]:
     prompt_sistema = f"""
     És um Engenheiro de Software Sénior autónomo. A tua tarefa é receber código em {linguagem} 
     e devolver uma versão melhorada.
     
     Regras estritas:
-    1. Adiciona tipagem estática (Type Hints/TypeScript) sempre que possível.
-    2. Adiciona documentação concisa nas funções (Docstrings/JSDoc).
-    3. Otimiza a complexidade ciclomática se vires oportunidade.
-    4. DEVOLVE APENAS O CÓDIGO FONTE FINAL. Não adiciones saudações, nem explicações, 
-       nem formatação markdown (sem ```python). Apenas o código puro, para que eu possa 
-       guardá-lo diretamente num ficheiro.
+    1. Adiciona tipagem estática sempre que possível.
+    2. Adiciona documentação concisa nas funções.
+    3. DEVOLVE APENAS O CÓDIGO FONTE FINAL. Não adiciones formatação markdown (sem ```).
     """
-
-    prompt_usuario = f"Aqui está o código original para refatorar:\n\n{codigo_original}"
 
     try:
         print("🤖 A invocar o Agente de IA para análise e refatoração...")
-        # Utiliza o modelo flash, ideal para tarefas rápidas de código
-        modelo = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
-            system_instruction=prompt_sistema
+        resposta = cliente.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=f"Aqui está o código original para refatorar:\n\n{codigo_original}",
+            config=types.GenerateContentConfig(
+                system_instruction=prompt_sistema,
+                temperature=0.2
+            )
         )
-        resposta = modelo.generate_content(prompt_usuario)
         
-        # Limpa possível formatação markdown residual que o LLM possa enviar
         codigo_limpo = resposta.text.strip()
         if codigo_limpo.startswith("```"):
             codigo_limpo = "\n".join(codigo_limpo.split("\n")[1:-1])
@@ -60,22 +55,23 @@ def processar_codigo_com_ia(codigo_original: str, linguagem: str) -> Optional[st
 def main():
     parser = argparse.ArgumentParser(description="Agente autónomo de refatoração de código via IA.")
     parser.add_argument("ficheiro", help="Caminho para o ficheiro de código a refatorar")
-    parser.add_argument("--lang", default="python", help="Linguagem do código (ex: python, javascript, typescript)")
+    parser.add_argument("--lang", default="python", help="Linguagem do código")
     args = parser.parse_args()
 
     caminho_ficheiro = args.ficheiro
 
     if not os.path.exists(caminho_ficheiro):
         print(f"❌ Ficheiro não encontrado: {caminho_ficheiro}")
+        print("💡 DICA: Tem a certeza que criou este ficheiro na mesma pasta?")
         return
 
-    setup_ia_client()
+    cliente = setup_ia_client()
 
     print(f"📂 A ler o ficheiro: {caminho_ficheiro}")
     with open(caminho_ficheiro, "r", encoding="utf-8") as f:
         codigo_original = f.read()
 
-    codigo_refatorado = processar_codigo_com_ia(codigo_original, args.lang)
+    codigo_refatorado = processar_codigo_com_ia(cliente, codigo_original, args.lang)
 
     if codigo_refatorado:
         caminho_saida = f"refatorado_{os.path.basename(caminho_ficheiro)}"
