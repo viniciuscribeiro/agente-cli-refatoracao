@@ -10,13 +10,13 @@ Este projeto foi desenvolvido como um laboratório prático para explorar a **En
 
 * **Python 3** (Interface de Linha de Comandos via `argparse`)
 * **Google GenAI SDK** (`google-genai`) - Integração com o modelo *gemini-2.5-flash*.
-* **Engenharia de Prompt Strict:** Utilização de *System Instructions* e *Temperature* baixa (0.2) para garantir que a IA devolva estritamente código limpo, sem markdown ou alucinações de texto, permitindo o *I/O* direto em disco.
+* **Engenharia de Prompt Strict:** Utilização de *System Instructions* e *Temperature* baixa (0.2) para orientar o formato da resposta e gravá-la em arquivo para revisão.
 
 ## 🚀 Como testar localmente
 
-1. Instale as dependências:
+1. Num ambiente virtual Python, instale o SDK que o código importa com `from google import genai`:
    ```bash
-   pip install -r requirements.txt
+   python -m pip install google-genai
    ```
 
 2. Exporte a sua chave de API (Google AI Studio):
@@ -33,4 +33,8 @@ Este projeto foi desenvolvido como um laboratório prático para explorar a **En
    python ai_agent_cli.py codigo_ruim.py --lang python
    ```
 
-4. O script irá gerar um novo ficheiro chamado `refatorado_codigo_ruim.py` na mesma diretoria, contendo o código tipado e documentado!
+4. O script irá gerar um novo ficheiro chamado `refatorado_codigo_ruim.py` no diretório de trabalho. Compare a saída com o arquivo original e execute os testes do seu projeto para validar a refatoração.
+
+## Como acompanhar a implementação
+
+Em [ai_agent_cli.py](./ai_agent_cli.py), `main()` lê o arquivo e prepara a saída. A função `processar_codigo_com_ia()` envia o código e as instruções ao Gemini e retorna o texto gerado. Para uma comparação local, o repositório inclui [a entrada de exemplo](./codigo_ruim.py) e [a saída de referência](./refatorado_codigo_ruim.py).
